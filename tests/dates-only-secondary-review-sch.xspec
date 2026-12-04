@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The range checks added to dates-only-secondary-review.sch on 2026-12-04: a division's
+     @frus:doc-dateTime-min/max at -05:00 and in order, a container's range taking in its
+     documents, and the volume's content-date at -05:00. -->
+<x:description schematron="../schema/dates-only-secondary-review.sch"
+    xmlns:frus="http://history.state.gov/frus/ns/1.0" xmlns:tei="http://www.tei-c.org/ns/1.0"
+    xmlns:x="http://www.jenitennison.com/xslt/xspec">
+
+    <x:scenario label="A range at -05:00, in order, passes">
+        <x:context>
+            <div xmlns="http://www.tei-c.org/ns/1.0" xmlns:frus="http://history.state.gov/frus/ns/1.0"
+                type="document" xml:id="d1" frus:doc-dateTime-min="1981-03-16T00:00:00-05:00"
+                frus:doc-dateTime-max="1981-03-16T23:59:59-05:00"/>
+        </x:context>
+        <x:expect-not-assert id="doc-dateTime-offset" label="no offset error"/>
+        <x:expect-not-assert id="doc-dateTime-order" label="no order error"/>
+    </x:scenario>
+
+    <x:scenario label="A range at another offset is flagged">
+        <x:context>
+            <div xmlns="http://www.tei-c.org/ns/1.0" xmlns:frus="http://history.state.gov/frus/ns/1.0"
+                type="chapter" xml:id="ch1" frus:doc-dateTime-min="1943-11-22T12:00:00+02:00"
+                frus:doc-dateTime-max="1943-11-22T18:00:00+02:00"/>
+        </x:context>
+        <x:expect-assert id="doc-dateTime-offset" label="offset error" role="error"/>
+    </x:scenario>
+
+    <x:scenario label="A range with no offset is flagged">
+        <x:context>
+            <div xmlns="http://www.tei-c.org/ns/1.0" xmlns:frus="http://history.state.gov/frus/ns/1.0"
+                type="document" xml:id="d1" frus:doc-dateTime-min="1977-01-26T00:00:00-05:00"
+                frus:doc-dateTime-max="1981-01-17T02:40:00"/>
+        </x:context>
+        <x:expect-assert id="doc-dateTime-offset" label="offset error" role="error"/>
+    </x:scenario>
+
+    <x:scenario label="An inverted range is flagged">
+        <x:context>
+            <div xmlns="http://www.tei-c.org/ns/1.0" xmlns:frus="http://history.state.gov/frus/ns/1.0"
+                type="chapter" subtype="referral" xml:id="ch5"
+                frus:doc-dateTime-min="1943-11-05T00:00:00-05:00"
+                frus:doc-dateTime-max="1943-01-17T23:59:59-05:00"/>
+        </x:context>
+        <x:expect-assert id="doc-dateTime-order" label="order error" role="error"/>
+    </x:scenario>
+
+    <x:scenario label="A chapter whose range takes in its documents passes">
+        <x:context>
+            <div xmlns="http://www.tei-c.org/ns/1.0" xmlns:frus="http://history.state.gov/frus/ns/1.0"
+                type="chapter" xml:id="ch1" frus:doc-dateTime-min="1981-03-01T00:00:00-05:00"
+                frus:doc-dateTime-max="1981-03-31T23:59:59-05:00">
+                <div type="document" xml:id="d1" frus:doc-dateTime-min="1981-03-16T00:00:00-05:00"
+                    frus:doc-dateTime-max="1981-03-16T23:59:59-05:00"/>
+                <div type="document" subtype="editorial-note" xml:id="d2"
+                    frus:doc-dateTime-min="1981-01-01T00:00:00-05:00"
+                    frus:doc-dateTime-max="1988-12-31T23:59:59-05:00"/>
+            </div>
+        </x:context>
+        <x:expect-not-assert id="doc-dateTime-container-covers"
+            label="coverage passes, the editorial note left out" location="/tei:div"/>
+    </x:scenario>
+
+    <x:scenario label="A chapter whose range misses one of its documents is flagged">
+        <x:context>
+            <div xmlns="http://www.tei-c.org/ns/1.0" xmlns:frus="http://history.state.gov/frus/ns/1.0"
+                type="chapter" xml:id="ch1" frus:doc-dateTime-min="1981-03-01T00:00:00-05:00"
+                frus:doc-dateTime-max="1981-03-31T23:59:59-05:00">
+                <div type="document" xml:id="d1" frus:doc-dateTime-min="1981-04-02T00:00:00-05:00"
+                    frus:doc-dateTime-max="1981-04-02T23:59:59-05:00"/>
+            </div>
+        </x:context>
+        <x:expect-assert id="doc-dateTime-container-covers" label="coverage warning" role="warn"
+            location="/tei:div"/>
+    </x:scenario>
+
+    <x:scenario label="A content-date at -05:00 passes">
+        <x:context>
+            <publicationStmt xmlns="http://www.tei-c.org/ns/1.0">
+                <date type="content-date" notBefore="1945-10-23T00:00:00-05:00"
+                    notAfter="1947-07-17T17:59:59-05:00"/>
+            </publicationStmt>
+        </x:context>
+        <x:expect-not-assert id="content-date-offset" label="no content-date error"/>
+    </x:scenario>
+
+    <x:scenario label="A content-date at another offset is flagged">
+        <x:context>
+            <publicationStmt xmlns="http://www.tei-c.org/ns/1.0">
+                <date type="content-date" notBefore="1945-10-23T00:00:00-05:00"
+                    notAfter="1947-07-17T23:59:59+01:00"/>
+            </publicationStmt>
+        </x:context>
+        <x:expect-assert id="content-date-offset" label="content-date error" role="error"/>
+    </x:scenario>
+</x:description>

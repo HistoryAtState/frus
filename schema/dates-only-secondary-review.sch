@@ -15,6 +15,7 @@
     <ns prefix="tei" uri="http://www.tei-c.org/ns/1.0"/>
     <ns prefix="frus" uri="http://history.state.gov/frus/ns/1.0"/>
     <ns prefix="xml" uri="http://www.w3.org/XML/1998/namespace"/>
+    <ns prefix="xs" uri="http://www.w3.org/2001/XMLSchema"/>
     <ns prefix="xi" uri="http://www.w3.org/2001/XInclude"/>
     <ns prefix="fn" uri="http://www.w3.org/2005/xpath-functions"/>
     <ns prefix="functx" uri="http://www.functx.com"/>
@@ -155,6 +156,68 @@
                 @frus:doc-dateTime-max must be a valid ISO dateTime.</assert>
             <assert role="error" test="./@frus:doc-dateTime-min">This div has a
                 @frus:doc-dateTime-max attribute but not a @frus:doc-dateTime-min attribute</assert>
+        </rule>
+    </pattern>
+
+    <!-- The range is the instant a date search compares, and it is always written at -05:00,
+         so that nothing downstream has to normalize it again. A local time belongs on the
+         dateline's date; the range is the same instant at -05:00. 1,189 range ends in 55
+         volumes were at other offsets on 2026-12-04, and 17 referral ranges were inverted. -->
+    <pattern id="doc-dateTime-normalized">
+        <title>Div dateTime Range Normalization Checks</title>
+        <rule context="tei:div[@frus:doc-dateTime-min castable as xs:dateTime][@frus:doc-dateTime-max castable as xs:dateTime]">
+            <let name="timezone" value="xs:dayTimeDuration('-PT5H')"/>
+            <let name="min" value="xs:dateTime(@frus:doc-dateTime-min)"/>
+            <let name="max" value="xs:dateTime(@frus:doc-dateTime-max)"/>
+            <assert id="doc-dateTime-offset" role="error"
+                test="every $v in (@frus:doc-dateTime-min, @frus:doc-dateTime-max) satisfies ends-with($v, '-05:00')"
+                sqf:fix="normalize-doc-dateTime">The range <value-of select="@frus:doc-dateTime-min"/>
+                .. <value-of select="@frus:doc-dateTime-max"/> is not at -05:00. Keep any local time
+                on the dateline; the range is the same instant at -05:00: <value-of
+                    select="adjust-dateTime-to-timezone($min, $timezone)"/> .. <value-of
+                    select="adjust-dateTime-to-timezone($max, $timezone)"/>.</assert>
+            <assert id="doc-dateTime-order" role="error" test="$min le $max">The range is inverted:
+                @frus:doc-dateTime-min <value-of select="@frus:doc-dateTime-min"/> is after
+                @frus:doc-dateTime-max <value-of select="@frus:doc-dateTime-max"/>.</assert>
+            <sqf:fix id="normalize-doc-dateTime" role="replace">
+                <sqf:description>
+                    <sqf:title>Write the range at -05:00, keeping the instant</sqf:title>
+                </sqf:description>
+                <sqf:replace match="@frus:doc-dateTime-min" target="frus:doc-dateTime-min"
+                    node-type="attribute" select="string(adjust-dateTime-to-timezone($min, $timezone))"/>
+                <sqf:replace match="@frus:doc-dateTime-max" target="frus:doc-dateTime-max"
+                    node-type="attribute" select="string(adjust-dateTime-to-timezone($max, $timezone))"/>
+            </sqf:fix>
+        </rule>
+    </pattern>
+
+    <!-- A chapter, section or other container is searched by the range it carries, so the
+         range must take in the documents it holds; otherwise a search finds the documents
+         but not their chapter, or the other way round. Editorial notes take the volume's
+         dates and are left out. -->
+    <pattern id="doc-dateTime-container-coverage">
+        <title>Container dateTime Range Coverage Checks</title>
+        <rule context="tei:div[not(@type = 'document')][@frus:doc-dateTime-min castable as xs:dateTime][@frus:doc-dateTime-max castable as xs:dateTime]">
+            <let name="docs"
+                value=".//tei:div[@type = 'document'][not(@subtype = ('editorial-note', 'errata_document-numbering-error'))][@frus:doc-dateTime-min castable as xs:dateTime][@frus:doc-dateTime-max castable as xs:dateTime]"/>
+            <let name="docs-min" value="min($docs/@frus:doc-dateTime-min ! xs:dateTime(.))"/>
+            <let name="docs-max" value="max($docs/@frus:doc-dateTime-max ! xs:dateTime(.))"/>
+            <assert id="doc-dateTime-container-covers" role="warn"
+                test="empty($docs) or (xs:dateTime(@frus:doc-dateTime-min) le $docs-min and xs:dateTime(@frus:doc-dateTime-max) ge $docs-max)"
+                >The range <value-of select="@frus:doc-dateTime-min"/> .. <value-of
+                    select="@frus:doc-dateTime-max"/> does not take in the documents it holds,
+                    <value-of select="$docs-min"/> .. <value-of select="$docs-max"/>.</assert>
+        </rule>
+    </pattern>
+
+    <pattern id="content-date-normalized">
+        <title>Volume Content Date Normalization Checks</title>
+        <rule context="tei:publicationStmt/tei:date[@type = 'content-date']">
+            <assert id="content-date-offset" role="error"
+                test="every $v in (@notBefore, @notAfter) satisfies ends-with($v, '-05:00')">The
+                volume's content-date <value-of select="@notBefore"/> .. <value-of
+                    select="@notAfter"/> is not at -05:00; editorial notes copy it as their
+                range.</assert>
         </rule>
     </pattern>
 
